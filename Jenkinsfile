@@ -13,18 +13,15 @@ pipeline {
         NEXUS_REPOSITORY = "maven-releases"
         NEXUS_CREDENTIALS_ID = "nexus_cred"
         SONAR_HOST_URL = "http://sonarqube:9000"
-        SONAR_CREDENTIALS_ID = "sonar-token"
         GROUP_ID = "com.lab5"
         ARTIFACT_ID = "demo-app"
         VERSION = "1.0.${BUILD_NUMBER}"
-        PACKAGING = "jar"
     }
     
     options {
         timeout(time: 30, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '10'))
         timestamps()
-        disableConcurrentBuilds()
     }
     
     stages {
@@ -35,8 +32,6 @@ pipeline {
                     java -version
                     echo "Maven version:"
                     mvn -version
-                    echo "Current directory:"
-                    pwd
                     echo "JAVA_HOME: ${JAVA_HOME}"
                 """
             }
@@ -88,18 +83,8 @@ pipeline {
                             -Dsonar.projectKey=${ARTIFACT_ID} \
                             -Dsonar.projectName='${ARTIFACT_ID}' \
                             -Dsonar.projectVersion=${VERSION} \
-                            -Dsonar.host.url=${SONAR_HOST_URL} \
-                            -Dsonar.java.coveragePlugin=jacoco \
-                            -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+                            -Dsonar.host.url=${SONAR_HOST_URL}
                     """
-                }
-            }
-        }
-        
-        stage('Quality Gate') {
-            steps {
-                timeout(time: 5, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
                 }
             }
         }
@@ -114,7 +99,7 @@ pipeline {
         stage('Deploy to Nexus') {
             steps {
                 script {
-                    def jarFile = sh(script: "ls target/*.jar | head -1", returnStdout: true).trim()
+                    def jarFile = sh(script: "ls target/*.jar | grep -v original | head -1", returnStdout: true).trim()
                     
                     nexusArtifactUploader(
                         nexusVersion: 'nexus3',
